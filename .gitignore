@@ -7,3 +7,6 @@
 
 # ESPHome annoyingly creates a .gitignore file in every build.
 /boards/*/.gitignore
+
+# macOS Finder metadata.
+.DS_Store

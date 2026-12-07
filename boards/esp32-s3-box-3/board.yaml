@@ -41,6 +41,7 @@ binary_sensor:
     name: Boot Button
     pin:
       number: GPIO0  # MCU_BOOT
+      ignore_strapping_warning: true
       inverted: true
       mode:
         input: true

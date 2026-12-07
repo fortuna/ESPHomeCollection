@@ -16,6 +16,7 @@ binary_sensor:
     name: Boot Button
     pin:
       number: GPIO00
+      ignore_strapping_warning: true
       inverted: true
       mode:
         input: true
@@ -28,4 +29,4 @@ light:
     pin: GPIO21
     chipset: WS2812
     num_leds: 1
-    rgb_order: rgb
+    channel_colors: RGB
