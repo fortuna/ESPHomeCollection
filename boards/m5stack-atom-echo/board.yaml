@@ -6,8 +6,22 @@ packages:
 
 i2s_audio:
   - id: i2s_audio_bus
-    i2s_lrclk_pin: GPIO33
-    i2s_bclk_pin: GPIO19
+    # allow_other_uses: the idle outputs below share these pins.
+    i2s_lrclk_pin: {number: GPIO33, allow_other_uses: true}
+    i2s_bclk_pin: {number: GPIO19, allow_other_uses: true}
+
+# Drive the NS4168 amp's I2S clock lines (BCLK, LRCK) low when idle. The I2S
+# driver only drives them while audio plays; otherwise they float, and the amp
+# hums and gets very hot (it has no DC protection for the speaker coil). The
+# internal pull-downs are too weak to stop this; these outputs drive the pins
+# low at setup, and the I2S driver takes the pins over while it runs.
+output:
+  - id: amp_bclk_idle
+    platform: gpio
+    pin: {number: GPIO19, allow_other_uses: true}
+  - id: amp_lrck_idle
+    platform: gpio
+    pin: {number: GPIO33, allow_other_uses: true}
 
 microphone:
   - id: echo_microphone
