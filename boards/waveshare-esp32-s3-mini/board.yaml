@@ -16,6 +16,7 @@ binary_sensor:
     name: Boot Button
     pin:
       number: GPIO00
+      ignore_strapping_warning: true
       inverted: true
       mode:
         input: true

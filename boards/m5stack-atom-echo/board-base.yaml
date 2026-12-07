@@ -30,7 +30,9 @@ light:
 
 remote_transmitter:
   - id: echo_ir_tx
-    pin: GPIO12
+    pin:
+      number: GPIO12
+      ignore_strapping_warning: true
     # Transmit in the background (RMT) without blocking the main loop.
     # This has been the default since ESPHome 2025.11; set to silence the warning.
     non_blocking: true

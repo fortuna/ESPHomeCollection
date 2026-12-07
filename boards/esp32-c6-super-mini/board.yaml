@@ -24,12 +24,15 @@ binary_sensor:
     name: Boot Button
     pin:
       number: GPIO09
+      ignore_strapping_warning: true
       inverted: true
 
 output:
   - id: led_output
     platform: ledc
-    pin: GPIO15
+    pin:
+      number: GPIO15
+      ignore_strapping_warning: true
 
 light:
   - id: led
@@ -40,7 +43,9 @@ light:
   - id: rgb
     name: Board RGB Light
     platform: esp32_rmt_led_strip
-    pin: GPIO08
+    pin:
+      number: GPIO08
+      ignore_strapping_warning: true
     chipset: WS2812
     num_leds: 1
     channel_colors: GRB

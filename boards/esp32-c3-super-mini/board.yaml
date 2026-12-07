@@ -15,6 +15,7 @@ binary_sensor:
     name: Boot Button
     pin:
       number: GPIO09
+      ignore_strapping_warning: true
       inverted: true
 
 output:
@@ -22,6 +23,7 @@ output:
     platform: ledc
     pin:
       number: GPIO08
+      ignore_strapping_warning: true
       inverted: true
 
 light:
