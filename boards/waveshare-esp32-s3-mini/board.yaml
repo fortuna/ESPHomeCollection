@@ -28,4 +28,4 @@ light:
     pin: GPIO21
     chipset: WS2812
     num_leds: 1
-    rgb_order: rgb
+    channel_colors: RGB

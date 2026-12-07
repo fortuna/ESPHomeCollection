@@ -43,4 +43,4 @@ light:
     pin: GPIO08
     chipset: WS2812
     num_leds: 1
-    rgb_order: grb
+    channel_colors: GRB

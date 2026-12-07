@@ -25,7 +25,7 @@ light:
     name: Status LED
     pin: GPIO42  # WS2812B
     num_leds: 1
-    rgb_order: GRB
+    channel_colors: GRB
     chipset: WS2812
 
 display:
