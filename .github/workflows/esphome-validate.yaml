@@ -9,8 +9,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lint-and-compile:
+  validate:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      esphome: ${{ steps.tools.outputs.esphome }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +21,6 @@ jobs:
           fetch-depth: 2
 
       - name: Set up Python
-        id: python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -28,8 +30,6 @@ jobs:
       - name: Install tools
         id: tools
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ccache
           python -m pip install --upgrade pip
           pip install esphome yamllint
           version=$(python -c 'from importlib.metadata import version; print(version("esphome"))')
@@ -49,32 +49,77 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          demos=$(python .github/scripts/select_demos.py)
-          echo "demos=$demos" | tee -a "$GITHUB_OUTPUT"
+          matrix=$(python .github/scripts/select_demos.py)
+          echo "matrix=$matrix" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Cache ESP-IDF toolchain
-        if: steps.select.outputs.demos != ''
-        uses: actions/cache@v6
+  compile:
+    needs: validate
+    if: needs.validate.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.validate.outputs.matrix) }}
+    name: Compile demos (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    env:
+      ESPHOME_VERSION: ${{ needs.validate.outputs.esphome }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/workflows/esphome-validate.yaml
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ccache
+          python -m pip install "esphome==$ESPHOME_VERSION"
+
+      - name: Restore ESP-IDF toolchain
+        id: idf
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/esphome/idf
-          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ steps.tools.outputs.esphome }}
+          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ env.ESPHOME_VERSION }}
 
       - name: Cache compiled objects
-        if: steps.select.outputs.demos != ''
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/ccache
-          key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.esphome }}-${{ hashFiles('boards/**/*.yaml') }}
+          key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ env.ESPHOME_VERSION }}-${{ matrix.group }}-${{ hashFiles('boards/**/*.yaml') }}
           restore-keys: |
-            ccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.esphome }}-
+            ccache-${{ runner.os }}-${{ runner.arch }}-${{ env.ESPHOME_VERSION }}-${{ matrix.group }}-
 
       - name: Compile demos
-        if: steps.select.outputs.demos != ''
         env:
-          DEMOS: ${{ steps.select.outputs.demos }}
+          DEMOS: ${{ matrix.demos }}
           CCACHE_DIR: ${{ runner.temp }}/ccache
-          CCACHE_MAXSIZE: 600M
+          CCACHE_MAXSIZE: 300M
         run: |
           read -ra demos <<< "$DEMOS"
           esphome compile "${demos[@]}"
           ccache --show-stats
+
+      # All groups share the same toolchain. Only one needs to save it.
+      - name: Save ESP-IDF toolchain
+        if: strategy.job-index == 0 && steps.idf.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/esphome/idf
+          key: ${{ steps.idf.outputs.cache-primary-key }}
+
+  # Preserve the existing check name, including for documentation-only PRs.
+  lint-and-compile:
+    if: ${{ !cancelled() }}
+    needs: [validate, compile]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: |
+          test "${{ needs.validate.result }}" = success
+          test "${{ needs.compile.result }}" = "${{ needs.validate.outputs.matrix == '[]' && 'skipped' || 'success' }}"

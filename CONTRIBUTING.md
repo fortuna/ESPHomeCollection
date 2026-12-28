@@ -109,7 +109,10 @@ its own directory. Documentation-only PRs skip compilation. Pushes to
 `main`, shared files, workflow changes and unknown board directories trigger
 a full build.
 
-Preview which demos a committed branch will compile:
+Full builds run the ESP32-S3-BOX-3 demo separately and split the remaining
+demos across two parallel jobs. Each group has its own compiler cache.
+
+Preview the compile groups for a committed branch:
 
 ```sh
 PR_BASE=$(git merge-base origin/main HEAD) python .github/scripts/select_demos.py
