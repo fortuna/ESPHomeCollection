@@ -13,6 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Include the base parent of the PR merge commit.
+          fetch-depth: 2
 
       - name: Set up Python
         id: python
@@ -38,13 +41,26 @@ jobs:
       - name: Validate config files
         run: esphome config boards/*/demo.yaml
 
+      - name: Test board selection
+        run: python -m unittest discover -s .github/scripts
+
+      - name: Select demos
+        id: select
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          demos=$(python .github/scripts/select_demos.py)
+          echo "demos=$demos" | tee -a "$GITHUB_OUTPUT"
+
       - name: Cache ESP-IDF toolchain
+        if: steps.select.outputs.demos != ''
         uses: actions/cache@v6
         with:
           path: ~/.cache/esphome/idf
           key: idf-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ steps.tools.outputs.esphome }}
 
       - name: Cache compiled objects
+        if: steps.select.outputs.demos != ''
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/ccache
@@ -53,9 +69,12 @@ jobs:
             ccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.esphome }}-
 
       - name: Compile demos
+        if: steps.select.outputs.demos != ''
         env:
+          DEMOS: ${{ steps.select.outputs.demos }}
           CCACHE_DIR: ${{ runner.temp }}/ccache
           CCACHE_MAXSIZE: 600M
         run: |
-          esphome compile boards/*/demo.yaml
+          read -ra demos <<< "$DEMOS"
+          esphome compile "${demos[@]}"
           ccache --show-stats
