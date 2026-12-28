@@ -65,6 +65,27 @@ which share clock 18, MOSI 23 and MISO 19. The package leaves these pins and
 the input-only GPIO35 header free. The demo does not access storage or expansion
 devices. The UART header shares GPIO1 and GPIO3 with USB serial logging.
 
+### RGB LED and deep sleep
+
+Leave `hold_state` disabled on `enable_speaker_amp` (GPIO4), as it is in
+`board.yaml`. On the tested E32R28T, setting `hold_state: true` on this pin
+made ESPHome 2026.11.2 hold all digital GPIOs during deep sleep. The rear LED
+glowed green even after the application turned it off. Removing just that
+setting kept the LED dark.
+
+The demo's Red, Green and Blue buttons each lit the expected color.
+The [LCDWIKI schematic](https://www.lcdwiki.com/res/E32R28T/2.8inch_ESP32-32_Display_Schematic.pdf)
+shows three 1 kΩ resistors for LED2. The tested board had different markings.
+
+| Color | GPIO | Series resistor (marking) | Voltage drop in deep sleep with hold enabled |
+| --- | --- | --- | --- |
+| Red | 22 | 100 Ω (`101`) | 0 mV |
+| Green | 16 | 510 Ω (`511`) | 139 mV |
+| Blue | 17 | 100 Ω (`101`) | 6 mV |
+
+Those readings imply about **333 µA through the LED alone**. A separate
+deep-sleep test without GPIO hold measured 0 mV across all three resistors.
+
 ## Verification and references
 
 YAML lint, ESPHome configuration validation and demo compilation passed with
@@ -78,8 +99,8 @@ flash on 2026-12-27. The USB upload verified at 115200 baud. Serial logs
 confirmed successful startup, LVGL at 320×240, ADC initialization and live
 XPT2046 touch events. LVGL logged one 109 ms operation at startup.
 
-The hardware test did not separately verify corner accuracy, each LED color,
-the BOOT action, external speaker output or battery voltage against a meter.
+Hardware checks still pending include corner accuracy, the BOOT action,
+external speaker output and battery voltage against a meter.
 
 - [LCDWIKI product page and pin assignments](https://www.lcdwiki.com/2.8inch_ESP32-32E_Display)
 - [Schematic](https://www.lcdwiki.com/res/E32R28T/2.8inch_ESP32-32_Display_Schematic.pdf)
