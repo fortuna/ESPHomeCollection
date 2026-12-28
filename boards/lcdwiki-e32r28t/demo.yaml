@@ -1,0 +1,142 @@
+# Copyright 2026 Vinicius Fortuna
+# SPDX-License-Identifier: Apache-2.0
+
+packages:
+  board: !include board.yaml
+
+esphome:
+  name: lcdwiki-e32r28t-demo
+  friendly_name: LCDWIKI E32R28T Demo
+
+logger:
+
+display:
+  - id: !extend main_display
+    update_interval: never
+    auto_clear_enabled: false
+
+light:
+  - id: !extend display_backlight_light
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0s
+  - id: !extend status_led
+    default_transition_length: 0s
+
+binary_sensor:
+  - id: !extend boot_button
+    on_press:
+      - light.turn_off: status_led
+
+sensor:
+  - id: !extend battery_voltage
+    update_interval: 10s
+    on_value:
+      - lvgl.label.update:
+          id: battery_label
+          text:
+            format: "BAT  %.2f V"
+            args: [x]
+
+touchscreen:
+  - id: !extend main_touchscreen
+    on_touch:
+      - lvgl.label.update:
+          id: touch_label
+          text:
+            format: "Tap  %d, %d     Raw  %d, %d"
+            args: [touch.x, touch.y, touch.x_raw, touch.y_raw]
+
+lvgl:
+  displays: [main_display]
+  touchscreens: [main_touchscreen]
+  buffer_size: 12.5%
+  bg_color: 0x101B2B
+  text_color: 0xFFFFFF
+  widgets:
+    - label:
+        align: top_left
+        x: 16
+        y: 14
+        text_font: montserrat_20
+        text: "E32R28T"
+    - label:
+        id: battery_label
+        align: top_right
+        x: -16
+        y: 18
+        text: "BAT  --.-- V"
+    - button:
+        x: 16
+        y: 54
+        width: 88
+        height: 66
+        bg_color: 0xC72D42
+        on_click:
+          - light.turn_on:
+              id: status_led
+              red: 100%
+              green: 0%
+              blue: 0%
+        widgets:
+          - label:
+              align: center
+              text: Red
+    - button:
+        x: 116
+        y: 54
+        width: 88
+        height: 66
+        bg_color: 0x007653
+        on_click:
+          - light.turn_on:
+              id: status_led
+              red: 0%
+              green: 100%
+              blue: 0%
+        widgets:
+          - label:
+              align: center
+              text: Green
+    - button:
+        x: 216
+        y: 54
+        width: 88
+        height: 66
+        bg_color: 0x205BCD
+        on_click:
+          - light.turn_on:
+              id: status_led
+              red: 0%
+              green: 0%
+              blue: 100%
+        widgets:
+          - label:
+              align: center
+              text: Blue
+    - label:
+        align: top_mid
+        y: 130
+        text: "Press BOOT to turn the LED off"
+    - button:
+        align: top_mid
+        y: 158
+        width: 288
+        height: 38
+        bg_color: 0x324860
+        on_click:
+          - output.turn_on: enable_speaker_amp
+          - output.set_level:
+              id: speaker_pwm
+              level: 2%
+          - delay: 120ms
+          - output.turn_off: speaker_pwm
+          - output.turn_off: enable_speaker_amp
+        widgets:
+          - label:
+              align: center
+              text: Test speaker
+    - label:
+        id: touch_label
+        align: bottom_mid
+        y: -12
+        text: "Tap anywhere for coordinates"

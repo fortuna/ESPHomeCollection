@@ -1,0 +1,124 @@
+# Copyright 2026 Vinicius Fortuna
+# SPDX-License-Identifier: Apache-2.0
+
+# LCDWIKI E32R28T, ESP32-WROOM-32E with 2.8" ILI9341 and resistive touch.
+# See README.md for the schematic, variant differences and calibration.
+esp32:
+  board: esp32dev
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+spi:
+  - id: display_spi
+    interface: spi2
+    clk_pin: GPIO14
+    mosi_pin: GPIO13
+    miso_pin:
+      number: GPIO12
+      ignore_strapping_warning: true
+  - id: touch_spi
+    # Leave SPI3 available for the microSD slot and expansion header.
+    interface: software
+    clk_pin: GPIO25
+    mosi_pin: GPIO32
+    miso_pin: GPIO39
+
+display:
+  - id: main_display
+    platform: mipi_spi
+    model: ILI9341
+    spi_id: display_spi
+    cs_pin:
+      number: GPIO15
+      ignore_strapping_warning: true
+    dc_pin:
+      number: GPIO2
+      ignore_strapping_warning: true
+    # LCD reset shares the ESP32 EN line.
+    data_rate: 40MHz
+    color_order: bgr
+    invert_colors: false
+    # Landscape, matching the manufacturer's touch calibration example.
+    dimensions:
+      width: 320
+      height: 240
+    transform:
+      swap_xy: true
+      mirror_x: false
+      mirror_y: false
+
+touchscreen:
+  - id: main_touchscreen
+    platform: xpt2046
+    display: main_display
+    spi_id: touch_spi
+    cs_pin: GPIO33
+    # PENIRQ is on GPIO36. Avoid interrupts on this pin while using the ADC.
+    update_interval: 25ms
+    transform:
+      swap_xy: true
+    # Approximate edge readings after swapping axes. Calibrate each panel.
+    calibration:
+      x_min: 160
+      x_max: 3733
+      y_min: 267
+      y_max: 3903
+
+output:
+  - id: display_backlight
+    platform: ledc
+    pin: GPIO21
+  # Common-anode RGB LED.
+  - id: led_red
+    platform: ledc
+    pin: GPIO22
+    inverted: true
+  - id: led_green
+    platform: ledc
+    pin: GPIO16
+    inverted: true
+  - id: led_blue
+    platform: ledc
+    pin: GPIO17
+    inverted: true
+  - id: enable_speaker_amp
+    platform: gpio
+    pin:
+      number: GPIO4
+      inverted: true
+  # The amplifier's analog input is on DAC2. Use PWM for simple tones.
+  - id: speaker_pwm
+    platform: ledc
+    pin: GPIO26
+
+light:
+  - id: display_backlight_light
+    platform: monochromatic
+    name: Display Backlight
+    output: display_backlight
+  - id: status_led
+    platform: rgb
+    name: Status LED
+    red: led_red
+    green: led_green
+    blue: led_blue
+
+binary_sensor:
+  - id: boot_button
+    platform: gpio
+    internal: true
+    pin:
+      number: GPIO0
+      inverted: true
+      ignore_strapping_warning: true
+
+sensor:
+  - id: battery_voltage
+    platform: adc
+    name: Battery Voltage
+    pin: GPIO34
+    attenuation: 12db
+    samples: 8
+    filters:
+      - multiply: 2.0  # R2 and R3 are both 100 kΩ.
