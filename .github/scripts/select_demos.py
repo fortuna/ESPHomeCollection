@@ -3,6 +3,7 @@
 
 """Select ESPHome demos from the changes in a GitHub PR merge commit."""
 
+import json
 import os
 import re
 import subprocess
@@ -36,6 +37,20 @@ def affected_boards(boards, changes):
     return affected
 
 
+def compile_matrix(boards, selected):
+    # BOX-3 takes about as long as several other demos. Split the rest before
+    # filtering so a board uses the same compiler cache on PRs and main.
+    box = "esp32-s3-box-3"
+    others = sorted(boards - {box})
+    groups = {"box-3": [box], "a": others[::2], "b": others[1::2]}
+    jobs = []
+    for group, members in groups.items():
+        demos = [f"boards/{b}/demo.yaml" for b in members if b in selected]
+        if demos:
+            jobs.append({"group": group, "demos": " ".join(demos)})
+    return jobs
+
+
 if __name__ == "__main__":
     boards = {path.parent.name for path in Path("boards").glob("*/demo.yaml")}
     # Workflow outputs use a single space-separated list of paths.
@@ -44,4 +59,4 @@ if __name__ == "__main__":
             raise ValueError(f"Invalid board slug: {board!r}")
     base = os.environ.get("PR_BASE")
     selected = affected_boards(boards, changed_files(base) if base else None)
-    print(" ".join(f"boards/{b}/demo.yaml" for b in sorted(selected)))
+    print(json.dumps(compile_matrix(boards, selected)))

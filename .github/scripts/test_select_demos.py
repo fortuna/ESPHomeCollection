@@ -4,7 +4,7 @@
 import unittest
 from pathlib import Path
 
-from select_demos import affected_boards
+from select_demos import affected_boards, compile_matrix
 
 
 class BoardSelectionTest(unittest.TestCase):
@@ -44,3 +44,23 @@ class BoardSelectionTest(unittest.TestCase):
         ]
         self.assertEqual(affected_boards(self.boards, paths), set())
         self.assertEqual(affected_boards(self.boards, []), set())
+
+
+class CompileMatrixTest(unittest.TestCase):
+    boards = {"alpha", "beta", "gamma", "esp32-s3-box-3"}
+
+    def test_full_build(self):
+        jobs = compile_matrix(self.boards, self.boards)
+        self.assertEqual(len(jobs), 3)
+        self.assertIn(
+            {"group": "box-3", "demos": "boards/esp32-s3-box-3/demo.yaml"}, jobs
+        )
+        demos = [path for job in jobs for path in job["demos"].split()]
+        self.assertCountEqual(demos, [f"boards/{b}/demo.yaml" for b in self.boards])
+
+    def test_filter_keeps_the_full_build_group(self):
+        self.assertEqual(
+            compile_matrix(self.boards, {"beta"}),
+            [{"group": "b", "demos": "boards/beta/demo.yaml"}],
+        )
+        self.assertEqual(compile_matrix(self.boards, set()), [])
