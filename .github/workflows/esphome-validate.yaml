@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint-and-compile:
     runs-on: ubuntu-latest
@@ -11,14 +15,22 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up Python
+        id: python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/workflows/esphome-validate.yaml
 
       - name: Install tools
+        id: tools
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ccache
           python -m pip install --upgrade pip
           pip install esphome yamllint
+          version=$(python -c 'from importlib.metadata import version; print(version("esphome"))')
+          echo "esphome=$version" >> "$GITHUB_OUTPUT"
 
       - name: Lint YAML
         run: yamllint .
@@ -26,7 +38,24 @@ jobs:
       - name: Validate config files
         run: esphome config boards/*/demo.yaml
 
+      - name: Cache ESP-IDF toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/esphome/idf
+          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ steps.tools.outputs.esphome }}
+
+      - name: Cache compiled objects
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.esphome }}-${{ hashFiles('boards/**/*.yaml') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.esphome }}-
+
       - name: Compile demos
         env:
-          PLATFORMIO_BUILD_CACHE_DIR: /tmp/esphome_cache_${{ github.run_id }}
-        run: esphome compile boards/*/demo.yaml
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+          CCACHE_MAXSIZE: 600M
+        run: |
+          esphome compile boards/*/demo.yaml
+          ccache --show-stats

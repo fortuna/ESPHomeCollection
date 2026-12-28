@@ -86,12 +86,14 @@ esphome config boards/*/demo.yaml
 yamllint .
 ```
 
-Compile all demos, with a cache for PlatformIO builds:
+Compile all demos:
 
 ```sh
-export PLATFORMIO_BUILD_CACHE_DIR=/tmp/esphome_cache
 esphome compile boards/*/demo.yaml
 ```
+
+For faster ESP-IDF builds, install `ccache`. ESPHome uses it automatically
+when available.
 
 For physical verification, follow [running demos](README.md#trying-out-the-demos)
 on the intended device. Flashing replaces its application firmware; preserve
