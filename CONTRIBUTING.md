@@ -101,6 +101,20 @@ existing firmware/state first. Do not flash just to validate a package edit.
 Report configuration validation, compilation and physical testing separately;
 a successful build does not establish hardware support.
 
+## CI coverage
+
+Every PR and push to `main` runs YAML lint and validates every demo. PRs
+compile only the boards they change, so keep each board's build inputs in
+its own directory. Documentation-only PRs skip compilation. Pushes to
+`main`, shared files, workflow changes and unknown board directories trigger
+a full build.
+
+Preview which demos a committed branch will compile:
+
+```sh
+PR_BASE=$(git merge-base origin/main HEAD) python .github/scripts/select_demos.py
+```
+
 ## Submit a pull request
 
 - Use a scoped, imperative commit message.
